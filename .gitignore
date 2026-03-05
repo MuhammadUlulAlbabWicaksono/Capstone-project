@@ -1,0 +1,19 @@
+reports/
+**/reports/
+.env
+.env.*
+!.env.example
+*.log
+*.out
+.DS_Store
+coverage.out
+__pycache__/
+*.pyc
+
+# Go
+bin/
+dist/
+
+# IDE
+.idea/
+.vscode/
