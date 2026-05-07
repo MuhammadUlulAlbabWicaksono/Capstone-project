@@ -1,0 +1,14 @@
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+reports
+**/reports
+__pycache__
+*.pyc
+*.log
+*.out
+coverage.out
+.idea
+.vscode

@@ -1,0 +1,30 @@
+groups:
+  - name: capstone-slo-alerts
+    interval: 15s
+    rules:
+      - alert: HighP95LatencyOptimized
+        expr: histogram_quantile(0.95, sum(rate(bank_api_http_request_duration_seconds_bucket{job="api-optimized"}[5m])) by (le)) > 1
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Optimized API p95 latency above 1s"
+          description: "p95 latency for api-optimized has been above 1 second for more than 2 minutes."
+
+      - alert: HighErrorRateOptimized
+        expr: sum(rate(bank_api_http_requests_total{job="api-optimized", status=~"5.."}[5m])) / clamp_min(sum(rate(bank_api_http_requests_total{job="api-optimized"}[5m])), 0.0001) > 0.01
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Optimized API error rate above 1%"
+          description: "5xx error rate for api-optimized is above 1% for over 2 minutes."
+
+      - alert: QueueBackpressureRisk
+        expr: max(bank_queue_depth{job="api-optimized"}) > 4000
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Queue depth nearing backpressure threshold"
+          description: "Queue depth is above 4000, near QUEUE_MAX_DEPTH=5000."
