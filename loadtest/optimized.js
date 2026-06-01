@@ -22,12 +22,16 @@ export const options = {
       ]
     }
   },
+  // Thresholds sesuai SLO:
+  //   Latency Read  p95 <= 1000ms  (balance & tx inquiry)
+  //   Latency Write p95 <= 2000ms  (create transaction)
+  //   Error Rate Top < 1%, Error Rate Sum <= 2%
   thresholds: {
-    http_req_failed: ['rate<0.02'],
-    http_req_duration: ['p(95)<1500'],
-    tx_create_duration: ['p(95)<2000'],
-    tx_inquiry_duration: ['p(95)<1200'],
-    balance_inquiry_duration: ['p(95)<1000']
+    http_req_failed:          ['rate<0.02'],   // SLO: Error Rate Sum <= 2%
+    http_req_duration:        ['p(95)<1500'],  // overall ketat
+    tx_create_duration:       ['p(95)<2000'],  // SLO: p95 Write <= 2000ms
+    tx_inquiry_duration:      ['p(95)<1000'],  // SLO: p95 Read <= 1000ms
+    balance_inquiry_duration: ['p(95)<1000'],  // SLO: p95 Read <= 1000ms
   }
 };
 

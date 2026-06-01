@@ -8,7 +8,8 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 
 def read_metric(data, metric, key, default=0.0):
     try:
-        return float(data["metrics"][metric]["values"][key])
+        m = data["metrics"][metric]
+        return float(m["values"][key] if "values" in m else m[key])
     except Exception:
         return default
 

@@ -21,12 +21,14 @@ export const options = {
       ]
     }
   },
+  // Thresholds disesuaikan dengan SLO baseline (mode tanpa optimasi).
+  // Nilai lebih longgar dari SLO optimized karena ini mode tanpa cache/worker.
   thresholds: {
-    http_req_failed: ['rate<0.05'],
-    http_req_duration: ['p(95)<3000'],
-    tx_create_duration: ['p(95)<3500'],
-    tx_inquiry_duration: ['p(95)<3000'],
-    balance_inquiry_duration: ['p(95)<2500']
+    http_req_failed:          ['rate<0.05'],   // toleransi lebih longgar untuk baseline
+    http_req_duration:        ['p(95)<3000'],  // overall
+    tx_create_duration:       ['p(95)<3000'],  // Write baseline — belum async worker
+    tx_inquiry_duration:      ['p(95)<1500'],  // Read baseline
+    balance_inquiry_duration: ['p(95)<1500'],  // Read baseline
   }
 };
 

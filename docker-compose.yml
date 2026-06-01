@@ -1,7 +1,7 @@
 services:
-  postgres:
+  postgres-primary:
     image: postgres:16-alpine
-    container_name: bank-postgres
+    container_name: bank-db-primary
     environment:
       POSTGRES_DB: ${DB_NAME:-bankdb}
       POSTGRES_USER: ${DB_USER:-bank}
@@ -9,13 +9,43 @@ services:
     ports:
       - "${HOST_BIND:-127.0.0.1}:${POSTGRES_HOST_PORT:-5433}:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres_primary_data:/var/lib/postgresql/data
       - ./migrations:/docker-entrypoint-initdb.d
+      - ./postgres/primary/init-replication-user.sh:/docker-entrypoint-initdb.d/99-init-replication-user.sh:ro
+      - ./postgres/primary/postgresql.conf:/etc/postgresql/postgresql.conf:ro
+      - ./postgres/primary/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+    command: >
+      postgres
+        -c config_file=/etc/postgresql/postgresql.conf
+        -c hba_file=/etc/postgresql/pg_hba.conf
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U bank -d bankdb"]
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-bank} -d ${DB_NAME:-bankdb}"]
       interval: 10s
       timeout: 5s
       retries: 10
+
+  postgresql-replica:
+    image: postgres:16-alpine
+    container_name: bank-db-replica
+    user: root
+    environment:
+      POSTGRES_USER: ${DB_USER:-bank}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-bank}
+      PGDATA: /var/lib/postgresql/data
+    ports:
+      - "${HOST_BIND:-127.0.0.1}:${POSTGRES_REPLICA_HOST_PORT:-5434}:5432"
+    volumes:
+      - postgres_replica_data:/var/lib/postgresql/data
+      - ./postgres/replica/init-replica.sh:/init-replica.sh
+    entrypoint: ["/bin/bash", "/init-replica.sh"]
+    depends_on:
+      postgres-primary:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-bank}"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
 
   redis:
     image: redis:7-alpine
@@ -53,14 +83,14 @@ services:
       MODE: baseline
       SERVICE_NAME: api-baseline
       HTTP_PORT: "8080"
-      DB_WRITE_URL: postgres://${DB_USER:-bank}:${DB_PASSWORD:-bank}@postgres:5432/${DB_NAME:-bankdb}?sslmode=disable
-      DB_READ_URL: postgres://${DB_USER:-bank}:${DB_PASSWORD:-bank}@postgres:5432/${DB_NAME:-bankdb}?sslmode=disable
+      DB_WRITE_URL: postgres://${DB_USER:-bank}:${DB_PASSWORD:-bank}@postgres-primary:5432/${DB_NAME:-bankdb}?sslmode=disable
+      DB_READ_URL: postgres://${DB_USER:-bank}:${DB_PASSWORD:-bank}@postgres-primary:5432/${DB_NAME:-bankdb}?sslmode=disable
       BASELINE_READ_DELAY: 70ms
       BASELINE_WRITE_DELAY: 120ms
     ports:
       - "${HOST_BIND:-127.0.0.1}:${BASELINE_HOST_PORT:-18080}:8080"
     depends_on:
-      postgres:
+      postgres-primary:
         condition: service_healthy
 
   api-optimized:
@@ -72,8 +102,8 @@ services:
       MODE: optimized
       SERVICE_NAME: api-optimized
       HTTP_PORT: "8081"
-      DB_WRITE_URL: postgres://${DB_USER:-bank}:${DB_PASSWORD:-bank}@postgres:5432/${DB_NAME:-bankdb}?sslmode=disable
-      DB_READ_URL: postgres://${DB_USER:-bank}:${DB_PASSWORD:-bank}@postgres:5432/${DB_NAME:-bankdb}?sslmode=disable
+      DB_WRITE_URL: postgres://${DB_USER:-bank}:${DB_PASSWORD:-bank}@postgres-primary:5432/${DB_NAME:-bankdb}?sslmode=disable
+      DB_READ_URL: postgres://${DB_USER:-bank}:${DB_PASSWORD:-bank}@postgresql-replica:5432/${DB_NAME:-bankdb}?sslmode=disable
       REDIS_ADDR: redis:6379
       REDIS_PASSWORD: ${REDIS_PASSWORD:-redispass}
       REDIS_DB: "0"
@@ -92,7 +122,9 @@ services:
     ports:
       - "${HOST_BIND:-127.0.0.1}:${OPTIMIZED_HOST_PORT:-8081}:8081"
     depends_on:
-      postgres:
+      postgres-primary:
+        condition: service_healthy
+      postgresql-replica:
         condition: service_healthy
       redis:
         condition: service_healthy
@@ -108,8 +140,8 @@ services:
     environment:
       MODE: optimized
       SERVICE_NAME: worker-optimized
-      DB_WRITE_URL: postgres://${DB_USER:-bank}:${DB_PASSWORD:-bank}@postgres:5432/${DB_NAME:-bankdb}?sslmode=disable
-      DB_READ_URL: postgres://${DB_USER:-bank}:${DB_PASSWORD:-bank}@postgres:5432/${DB_NAME:-bankdb}?sslmode=disable
+      DB_WRITE_URL: postgres://${DB_USER:-bank}:${DB_PASSWORD:-bank}@postgres-primary:5432/${DB_NAME:-bankdb}?sslmode=disable
+      DB_READ_URL: postgres://${DB_USER:-bank}:${DB_PASSWORD:-bank}@postgresql-replica:5432/${DB_NAME:-bankdb}?sslmode=disable
       REDIS_ADDR: redis:6379
       REDIS_PASSWORD: ${REDIS_PASSWORD:-redispass}
       REDIS_DB: "0"
@@ -121,7 +153,9 @@ services:
     ports:
       - "${HOST_BIND:-127.0.0.1}:${WORKER_METRICS_HOST_PORT:-9091}:9091"
     depends_on:
-      postgres:
+      postgres-primary:
+        condition: service_healthy
+      postgresql-replica:
         condition: service_healthy
       redis:
         condition: service_healthy
@@ -159,5 +193,6 @@ services:
       - prometheus
 
 volumes:
-  postgres_data:
+  postgres_primary_data:
+  postgres_replica_data:
   grafana_data:

@@ -18,8 +18,13 @@ export const options = {
       maxVUs: 1200
     }
   },
+  // SLO Availability: sistem TIDAK BOLEH crash total.
+  // 429 & 503 = terkontrol → bukan failure.
+  // Threshold: uncontrolled 5xx harus 0; overall http_req_failed < 5%
+  // (karena 429/503 dikecualikan via setResponseCallback)
   thresholds: {
-    http_req_failed: ['rate<0.1']
+    http_req_failed:        ['rate<0.05'],
+    unexpected_errors:      ['count<1'],  // SLO: 0% crash
   }
 };
 
